@@ -1,0 +1,24 @@
+apt install -y git build-essential pkg-config libsystemd-dev
+
+apt install -y autoconf automake libtool gtk-doc-tools libglib2.0-dev libzstd-dev libfuse3-dev libgpgme-dev liblzma-dev libcap-dev bison e2fslibs-dev curl libssl-dev
+
+#updating to latest ostree coz debian having old ones
+git clone https://github.com/ostreedev/ostree.git && cd ostree && git checkout v2025.3 &&  ./autogen.sh --prefix=/usr && ./configure && make -j$(nproc) && make install && cd /
+
+#updating linked libreries
+echo "/usr/local/lib" > /etc/ld.so.conf.d/local.conf && ldconfig
+
+
+#installing latest rustc and cargo coz debian having old ones
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+
+#making cargo discoverable
+source $HOME/.cargo/env
+
+
+git clone https://github.com/containers/bootc.git && cd bootc 
+
+cargo build --release
+
+install -m 0755 target/release/bootc /usr/local/bin/bootc
+

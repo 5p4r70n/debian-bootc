@@ -1,0 +1,38 @@
+FROM debian:12
+
+# Add bootc metadata
+LABEL bootc=1 \
+    bootc.os.id=debian \
+    bootc.os.version=12
+
+# Add kernel + systemd (needed to boot as an OS)
+RUN apt-get update && \
+    apt-get install -y systemd linux-image-amd64 git build-essential libostree-dev libsystemd-dev curl autoconf automake libtool gtk-doc-tools libglib2.0-dev libzstd-dev libfuse3-dev libgpgme-dev liblzma-dev libcap-dev bison e2fslibs-dev curl libssl-dev && \
+    apt-get clean
+#updating to latest ostree coz debian having old ones
+RUN git clone https://github.com/ostreedev/ostree.git && \
+    cd ostree && \
+    git checkout v2025.3 && \
+    ./autogen.sh --prefix=/usr && \
+    ./configure && make -j$(nproc) && \
+    make install && \
+    cd / && \
+    rm -rf /ostree && \
+    #updating linked libreries, there is a chance to bootc wont work after building becose ofostreelib not found
+    echo "/usr/local/lib" > /etc/ld.so.conf.d/local.conf && \
+    ldconfig
+
+#installing latest rustc and cargo coz debian having old ones
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y && \
+    ln -s /root/.cargo/bin/cargo /usr/local/bin/cargo && \
+    git clone https://github.com/containers/bootc.git && \
+    cd bootc && cargo build --release && install -m 0755 target/release/bootc /usr/bin/bootc && rm -rf /bootc && \
+    rm -rf /root/.rustup
+
+# bootc requires /usr/lib/bootc/kernels
+RUN mkdir -p /usr/lib/bootc/kernels
+
+# Create the prepare-root.conf with your good configuration
+COPY ./prepare-root.conf /
+
+RUN mkdir -p /etc/ostree && mv prepare-root.conf /etc/ostree && mkdir -p /usr/lib/ostree && cp /etc/ostree/prepare-root.conf /usr/lib/ostree
